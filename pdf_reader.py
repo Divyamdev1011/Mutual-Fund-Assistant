@@ -5,16 +5,26 @@ from PyPDF2 import PdfReader
 
 
 def extract_text_from_pdf(pdf_path: str) -> str:
-    """Read all text content from a PDF file."""
+    """Read all text content from a PDF file with improved extraction."""
     text = []
     try:
         reader = PdfReader(pdf_path)
-        for page in reader.pages:
-            page_text = page.extract_text() or ""
-            text.append(page_text)
+        for page_num, page in enumerate(reader.pages):
+            try:
+                page_text = page.extract_text() or ""
+                if page_text.strip():
+                    text.append(page_text)
+            except Exception:
+                # Skip pages that fail to extract
+                continue
     except Exception as exc:
-        raise RuntimeError(f"Failed to read PDF {pdf_path}: {exc}")
-    return "\n".join(text)
+        print(f"Warning: Failed to read PDF {pdf_path}: {exc}")
+        return ""
+    
+    extracted = "\n".join(text)
+    if extracted:
+        print(f"Successfully extracted {len(extracted)} characters from {os.path.basename(pdf_path)}")
+    return extracted
 
 
 def load_local_pdfs(folder_path: str) -> List[Dict[str, str]]:
@@ -23,12 +33,19 @@ def load_local_pdfs(folder_path: str) -> List[Dict[str, str]]:
     if not os.path.isdir(folder_path):
         return pdf_sources
 
-    for filename in sorted(os.listdir(folder_path)):
-        if filename.lower().endswith(".pdf"):
-            pdf_path = os.path.join(folder_path, filename)
-            raw_text = extract_text_from_pdf(pdf_path)
-            if raw_text.strip():
-                pdf_sources.append({"text": raw_text, "source": filename})
+    print(f"\nLoading PDFs from {folder_path}...")
+    pdf_files = [f for f in sorted(os.listdir(folder_path)) if f.lower().endswith(".pdf")]
+    print(f"Found {len(pdf_files)} PDF files")
+    
+    for filename in pdf_files:
+        pdf_path = os.path.join(folder_path, filename)
+        raw_text = extract_text_from_pdf(pdf_path)
+        if raw_text.strip():
+            pdf_sources.append({"text": raw_text, "source": filename})
+        else:
+            print(f"Warning: No text extracted from {filename}")
+    
+    print(f"Successfully loaded {len(pdf_sources)} PDFs\n")
     return pdf_sources
 
 
